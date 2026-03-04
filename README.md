@@ -249,6 +249,26 @@ You need to prepare evaluation data first:
 
 **Output:** `output/eval_results.csv` — fill in the `human_transcript` column by listening to each file, then compute WER against each model's output.
 
+### Browse + Correct Labels
+
+After labeling (step 4), you can review and correct transcriptions in a web UI before building the dataset:
+
+```bash
+python browse_dataset.py --config config.yaml
+
+# Or point at a specific labels file:
+python browse_dataset.py --labels manifests/labels.csv --config config.yaml
+```
+
+Opens a browser UI at `http://localhost:8888` with:
+- Filter by source type, talkgroup, duration, quality, emergency
+- Sort by confidence (lowest first to find errors), duration, text
+- Inline editing — click any transcription to correct it (Ctrl+Enter to save)
+- Mark transcriptions as verified (checkmark button)
+- Audio playback for each sample
+
+Corrections are saved to `manifests/corrections.json` and automatically applied during dataset building (step 5).
+
 ## Pipeline Steps (Summary)
 
 | Step | Script | Input | Output |
@@ -285,6 +305,7 @@ training/
   05_build_dataset.py      # Normalize + build dataset
   06_train.py              # Training launcher
   07_evaluate.py           # Multi-model evaluation
+  browse_dataset.py        # Web UI for reviewing/correcting labels
   lib/
     normalize_text.py      # Dispatch word + number normalization
     audio.py               # Sox preprocessing helper
