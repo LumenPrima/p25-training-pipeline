@@ -6,7 +6,7 @@ sources:
     base_url: "http://{YOUR_TR_ENGINE_HOST}:8080/api/v1"
     # Set env var TR_ENGINE_TOKEN for authenticated API access
     # auth_token comes from TR_ENGINE_TOKEN env var (Bearer token)
-    systems: ["butco", "warco", "hamco", "monco"]
+    systems: ["{SITE1}", "{SITE2}"]  # site_short_name values from tr-engine
     # SQL WHERE clause for eligible calls
     base_where: "encrypted = false AND duration BETWEEN 2 AND 60 AND call_filename IS NOT NULL"
     # Tags to sample from (with per-site queries)
@@ -51,7 +51,7 @@ sources:
     ssh_host: "{YOUR_SSH_HOST}"
     ssh_user: "{YOUR_SSH_USER}"
     audio_root: "{YOUR_AUDIO_ROOT}"  # e.g. /home/user/trunk-recorder/audio
-    counties: ["county1", "county2"]
+    counties: ["{SHORTNAME1}", "{SHORTNAME2}"]  # subdirectory names under audio_root
 
 selection:
   seed: 42
