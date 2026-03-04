@@ -88,6 +88,12 @@ training:
     learning_rate: 1.0e-3
     lora_r: 32
     lora_alpha: 64
+
+  qwen3:
+    base_model: "Qwen/Qwen3-ASR-0.6B"      # or Qwen3-ASR-1.7B
+    epochs: 3
+    learning_rate: 2.0e-5
+    batch_size: 8
 ```
 
 ### Paths
