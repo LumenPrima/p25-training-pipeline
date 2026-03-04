@@ -1,0 +1,207 @@
+# P25 ASR Training Pipeline Configuration
+# All paths, parameters, and thresholds. No secrets — API keys come from env vars.
+
+sources:
+  api:
+    base_url: "http://{YOUR_TR_ENGINE_HOST}:8080/api/v1"
+    # Set env var TR_ENGINE_TOKEN for authenticated API access
+    # auth_token comes from TR_ENGINE_TOKEN env var (Bearer token)
+    systems: ["butco", "warco", "hamco", "monco"]
+    # SQL WHERE clause for eligible calls
+    base_where: "encrypted = false AND duration BETWEEN 2 AND 60 AND call_filename IS NOT NULL"
+    # Tags to sample from (with per-site queries)
+    tag_targets:
+      - "Law Dispatch"
+      - "Fire Dispatch"
+      - "EMS Dispatch"
+      - "Public Works"
+      - "Law Tac"
+      - "Law Talk"
+      - "Fire-Tac"
+      - "Fire-Talk"
+      - "Hospital"
+      - "Corrections"
+      - "Interop"
+      - "Transportation"
+      - "EMS-Tac"
+      - "Multi-Dispatch"
+      - "Emergency Ops"
+      - "Multi-Talk"
+      - "Security"
+      - "Schools"
+    # Domain terms to search for (hard vocabulary)
+    domain_terms:
+      - "cul-de-sac"
+      - "cul de sac"
+      - "medic"
+      - "blow-in"
+      - "blow in"
+      - "taser"
+      - "narcan"
+      - "tourniquet"
+      - "laceration"
+      - "overdose"
+      - "unresponsive"
+      - "unconscious"
+    per_stratum_limit: 1000
+    emergency_sample: 500
+    domain_term_limit: 200
+
+  filesystem:
+    ssh_host: "{YOUR_SSH_HOST}"
+    ssh_user: "{YOUR_SSH_USER}"
+    audio_root: "{YOUR_AUDIO_ROOT}"  # e.g. /home/user/trunk-recorder/audio
+    counties: ["county1", "county2"]
+
+selection:
+  seed: 42
+  # Target can be hours-based (API source) or count-based (filesystem source)
+  target_hours: 20.0
+  target_count: 20000
+  duration_min: 2
+  duration_max: 60
+  emergency_min: 300
+  # Duration bucket proportions
+  duration_buckets:
+    short:  0.25   # 2-5s
+    medium: 0.50   # 5-15s
+    long:   0.25   # 15-60s
+  # Talkgroup tag proportions (API source only)
+  tag_proportions:
+    "Law Dispatch":   0.35
+    "Fire Dispatch":  0.15
+    "EMS Dispatch":   0.08
+    "Public Works":   0.07
+    "Law Tac":        0.06
+    "Law Talk":       0.05
+    "Fire-Tac":       0.05
+    "Fire-Talk":      0.03
+    "Hospital":       0.03
+    "Corrections":    0.03
+    "Interop":        0.03
+    "Transportation": 0.03
+    "EMS-Tac":        0.02
+  other_tag_quota: 100
+
+preprocessing:
+  sample_rate: 16000
+  sox_effects:
+    - "rate"
+    - "16000"
+    - "channels"
+    - "1"
+    - "sinc"
+    - "300-3400"
+    - "bandreject"
+    - "1200"
+    - "5q"
+    - "bandreject"
+    - "1800"
+    - "5q"
+    - "bandreject"
+    - "1000"
+    - "8q"
+    - "norm"
+    - "-3"
+  workers: 8
+  # Content-type to extension mapping (for API downloads)
+  content_type_map:
+    "audio/mp4": ".m4a"
+    "audio/mpeg": ".mp3"
+    "audio/wav": ".wav"
+    "audio/x-wav": ".wav"
+    "audio/ogg": ".ogg"
+  scp_workers: 8
+  scp_batch_size: 2000
+
+labeling:
+  # Scribe v2 settings (--teacher scribe)
+  model_id: "scribe_v2"
+  language_code: "eng"
+  workers: 10
+  # Local Whisper settings (--teacher whisper)
+  whisper_model: "openai/whisper-large-v3"
+  quality:
+    min_words: 3
+    max_words_per_sec: 8
+    min_ascii_ratio: 0.9
+
+normalization:
+  dispatch_words_path: "data/dispatch_words.json"
+
+dataset:
+  librispeech_path: "{YOUR_LIBRISPEECH_PATH}"  # e.g. /data/LibriSpeech/train-clean-100
+  librispeech_ratio: 0.25
+  test_ratio: 0.10
+  corrections_path: "manifests/corrections.json"
+  gold_eval_path: "eval_data/gold_eval.csv"
+  seed: 42
+  qwen3_text_prefix: "language English<asr_text>"
+  qwen3_eval_ratio: 0.05
+
+training:
+  whisper_lora:
+    base_model: "openai/whisper-large-v3"
+    lora_r: 32
+    lora_alpha: 64
+    lora_dropout: 0.05
+    target_modules: ["q_proj", "v_proj", "k_proj", "out_proj", "fc1", "fc2"]
+    learning_rate: 1.0e-3
+    epochs: 5
+    per_device_batch: 4
+    gradient_accumulation: 4
+    warmup_ratio: 0.1
+    weight_decay: 0.01
+    fp16: true
+    gradient_checkpointing: true
+    generation_max_length: 225
+    dataloader_num_workers: 4
+    save_total_limit: 3
+
+  qwen3:
+    base_model: "Qwen/Qwen3-ASR-0.6B"
+    sft_script: "Qwen3-ASR/finetuning/qwen3_asr_sft.py"
+    batch_size: 8
+    gradient_accumulation: 4
+    learning_rate: 2.0e-5
+    epochs: 3
+    log_steps: 25
+    save_steps: 500
+    save_total_limit: 3
+    warmup_ratio: 0.05
+    num_workers: 4
+    remote:
+      ssh_host: "{YOUR_GPU_HOST}"
+      ssh_user: "{YOUR_SSH_USER}"
+      remote_dir: "/tmp/qwen3_train"
+
+evaluation:
+  eval_audio_dir: "eval_data/fresh_processed"
+  selection_json: "eval_data/fresh_eval_selection.json"
+  device: "cuda:0"
+  models:
+    - label: "whisper_stock"
+      type: "whisper"
+      model_id: "openai/whisper-large-v3"
+    - label: "whisper_lora"
+      type: "whisper"
+      model_id: "openai/whisper-large-v3"
+      lora_path: "whisper-p25-lora/final"
+    - label: "qwen06_stock"
+      type: "qwen3"
+      model_path: "Qwen/Qwen3-ASR-0.6B"
+    - label: "qwen06_p25"
+      type: "qwen3"
+      model_path: "qwen3-asr-p25-0.6B/merged"
+    - label: "qwen17_stock"
+      type: "qwen3"
+      model_path: "Qwen/Qwen3-ASR-1.7B"
+    - label: "scribe_v2"
+      type: "scribe"
+
+paths:
+  manifests_dir: "manifests"
+  audio_raw_dir: "audio/raw"
+  audio_processed_dir: "audio/processed"
+  dataset_dir: "dataset"
+  output_dir: "output"

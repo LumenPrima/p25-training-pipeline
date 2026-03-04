@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Pipeline outputs
+manifests/
+audio/
+dataset/
+output/
+eval_data/
+
+# Test run outputs
+test_live/
+test_e2e/
+
+# Test configs (contain instance-specific paths)
+config_live_test.yaml
+config_e2e_test.yaml
+
+# Editor
+*.swp
+*.swo
+.DS_Store
